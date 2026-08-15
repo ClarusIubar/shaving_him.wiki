@@ -1,23 +1,24 @@
 # 🏛️ 아키텍처 명세서 (Architecture Specification): `shaving_him`
 
 > **문서 상태**: 승인된 아키텍처 명세서 (Approved Architecture Specification)  
-> **거버넌스 권한**: `C:/Users/PC/.agent-governance` & `architecture-spec-writer`  
+> **거버넌스 권한**: Google Antigravity Global AI System Standards  
 > **저장소**: `ClarusIubar/shaving_him`  
-> **대상 버전**: `v1.0.1-refactored`  
+> **대상 버전**: `v1.1.0-architecture-quality`  
 
 ---
 
 ## 1. 개요 및 시스템 목표 (Overview & System Goals)
 
-`shaving_him`은 사용자가 캔버스 위의 캐릭터 털을 면도날 커서로 마우스/터치 드래그하여 제거하고 점수를 획득하는 웹 기반 면도 게임입니다.
+`shaving_him`은 사용자가 캔버스 위의 캐릭터 털을 면도날 커서로 마우스/터치 드래그하여 제거하고 점수를 획득하는 웹 기반 실시간 면도 게임입니다.
 
 ### 문제 정의 (Problem Statement)
-과거 단일 모놀리식 스크립트 기반 구현 방식은 정적 파일(`before.html`, `after.html`) 및 대용량 사전 계산 데이터 (`game_data.json`, 1.8MB)에 의존했습니다. 새로운 스테이지 작성을 위해서는 외부 툴이 필요했고, 면도날 크기가 3x3 셀로 고정되어 터치 드래그나 dynamic resizing 조작을 지원하지 못했습니다.
+과거 단일 모놀리식 스크립트 기반 구현 방식은 정적 대용량 사전 계산 데이터(`game_data.json`, 1.8MB)에 의존하고, 거대한 `HUD` 및 `CanvasRenderer` 모놀리스 클래스에 UI, 물리 연산, 알고리즘이 결합되어 확장과 단위 테스트가 불가능했습니다.
 
 ### 시스템 목표 (System Objectives)
-1. **1-Photo 브라우저 실시간 파이프라인**: 털 사진 1장을 입력받아 동적 평균 피부 톤 계산, 털 차이 좌표 추출, 아스키(ASCII) 아트 스테이지를 브라우저 내에서 실시간(1초 이내) 생성합니다.
-2. **순수 5계층 클린 아키텍처 (Clean 5-Layer Architecture)**: 게임 도메인 로직과 브라우저 DOM/Canvas API 간 결합도를 0%로 유지하여 완벽한 모듈화를 달성합니다.
-3. **고성능 조작 UX 및 메모리 안전성**: 면도날 크기 동적 조작(3x3 ~ 15x15), 마우스/터치 드래그 지원, `URL.revokeObjectURL()`을 통한 메모리 누수 방지, 60 FPS Canvas 부분 렌더링을 제공합니다.
+1. **1-Photo 브라우저 실시간 파이프라인**: 털 사진 1장을 입력받아 동적 피부 톤 추출, 털 영역 디프(Diff), 아스키(ASCII) 아트 스테이지를 브라우저 내에서 실시간(1초 이내) 생성합니다.
+2. **순수 5계층 클린 아키텍처 & DIP/LSP 준수**: 게임 도메인 로직과 브라우저 DOM/Canvas API 간 결합도를 0%로 유지하고, OCP 전략 핸들러(`StageSourceRegistry`)를 통해 유연한 확장을 지원합니다.
+3. **SRP 기반 컴포넌트 분할**: `HUD`는 단일 책임을 가진 4개 서브뷰(`StatsHUDView`, `StageSelectModalView`, `LoadingOverlayView`, `GameOverOverlayView`)를 조율하는 파사드로 동작하며, `ParticleSystem` 및 `LineRasterizer`가 독립 모듈로 물리/연산 책임을 전담합니다.
+4. **런타임 스키마 가드 & 엄격 불변 계약**: `validateStageData(stageData)`를 통해 파이프라인 및 도메인 진입점의 부적격 DTO 침투를 원천 차단합니다.
 
 ---
 
@@ -26,25 +27,41 @@
 ```mermaid
 flowchart TD
   subgraph Interface Layer [src/ui]
-    UI["CanvasRenderer & HUD"]
-    Events["EventHandler & BrushController"]
+    Renderer["CanvasRenderer"]
+    Particles["ParticleSystem"]
+    Brush["BrushController"]
+    Audio["SoundEffects"]
+    HUD["HUD (Facade)"]
+    subgraph Views [src/ui/views]
+      Stats["StatsHUDView"]
+      Modal["StageSelectModalView"]
+      Loading["LoadingOverlayView"]
+      Over["GameOverOverlayView"]
+    end
   end
 
   subgraph Application Layer [src/app]
     Orchestrator["GameOrchestrator"]
     Pipeline["StagePipeline"]
+    Registry["StageSourceRegistry"]
+    CompRoot["CompositionRoot"]
   end
 
   subgraph Core Domain Layer [src/domain]
     Session["ShaveSession"]
     Grid["HairGrid"]
     Score["ScoreCalculator"]
+    Policy["GamePolicy"]
+    Geom["GridGeometry"]
+    Raster["LineRasterizer"]
+    Schema["SchemaValidator"]
   end
 
   subgraph Port Contracts [src/ports]
     ImgPort["ImageProcessorPort"]
     AsciiPort["AsciiConverterPort"]
     DiffPort["DiffEnginePort"]
+    SourcePort["StageSourcePort"]
   end
 
   subgraph Adapters [src/adapters]
@@ -54,30 +71,37 @@ flowchart TD
     JsonAdap["StaticJsonStageAdapter"]
   end
 
-  Events --> Orchestrator
-  UI --> Orchestrator
+  HUD --> Stats
+  HUD --> Modal
+  HUD --> Loading
+  HUD --> Over
+  Renderer --> Particles
+  Brush --> Raster
   Orchestrator --> Session
   Session --> Grid
   Session --> Score
-  Orchestrator --> Pipeline
-  Pipeline --> ImgPort
-  Pipeline --> AsciiPort
-  Pipeline --> DiffPort
+  Session --> Policy
+  Pipeline --> Registry
+  Pipeline --> Schema
+  Registry --> ImgPort
+  Registry --> AsciiPort
+  Registry --> DiffPort
+  Registry --> SourcePort
   ImgAdap -. implements .-> ImgPort
   AsciiAdap -. implements .-> AsciiPort
   DiffAdap -. implements .-> DiffPort
-  JsonAdap -. implements .-> ImgPort
+  JsonAdap -. implements .-> SourcePort
 ```
 
 ### 계층별 역할 정의 마트릭스 (Layer Responsibility Matrix)
 
 | 계층 (Layer) | 경로 (Path) | 주요 역할 및 책임 (Responsibilities) | 허용 의존성 | 금지 의존성 |
 | --- | --- | --- | --- | --- |
-| **Interface** | `src/ui/` | DOM 렌더링, Canvas 셀 그리기, HUD 상태 관리, 마우스/터치 이벤트, ObjectURL 생명주기 관리 | Application Layer DTOs | Core Domain 직접 변개, Adapters 내부 |
-| **Application** | `src/app/` | 게임 루프 타이머 디스패치, 스테이지 원본 데이터(`currentStageData`) 보관, 파이프라인 파사드 실행 | Core Domain, Ports | Adapter 구현체 내부, 직접 DOM 조작 |
-| **Core Domain** | `src/domain/` | 털 제거 비트맵 행렬 연산, 점수 및 콤보 획득 규칙, 세션 상태 머신 | Pure Value Objects | Browser DOM, Canvas APIs, Adapters |
-| **Port** | `src/ports/` | 이미지 처리, 털 차이 계산, 아스키 아트 변환을 위한 추상 인터페이스 정의 | Domain & App DTOs | Concrete Adapter 구현체 |
-| **Adapter** | `src/adapters/` | Canvas 2D 이미지 처리, 피부 톤 평탄화, 털 영역 좌표 추출, JSON 스테이지 로더 | Ports, Browser APIs | Core Domain 직접 상태 변경 |
+| **Interface** | `src/ui/` | DOM 렌더링, 캔버스 2D Redraw, 파티클 물리 연산(`ParticleSystem`), 서브뷰 조율(`HUD`), 터치/마우스 제어 | Application Layer DTOs | Core Domain 직접 변개, Adapters 내부 |
+| **Application** | `src/app/` | 게임 루프 타이머 디스패치, 스테이지 소스 전략 조율(`StagePipeline`, `StageSourceRegistry`), 컴포지션 루트 | Core Domain, Ports | Adapter 구현체 내부, 직접 DOM 조작 |
+| **Core Domain** | `src/domain/` | 털 2D 비트맵(`HairGrid`), 점수/콤보 수식(`ScoreCalculator`), Bresenham 보간(`LineRasterizer`), 스키마 검증(`SchemaValidator`), 세션 상태 머신 | Pure Value Objects | Browser DOM, Canvas APIs, Adapters |
+| **Port** | `src/ports/` | 이미지 처리, 털 차이 계산, 아스키 아트 변환, 스테이지 소스 추상 인터페이스 정의 | Domain & App DTOs | Concrete Adapter 구현체 |
+| **Adapter** | `src/adapters/` | Canvas 2D 이미지 분석, 피부 톤 평탄화, 털 영역 좌표 추출(plain DTO 반환), JSON 스테이지 로더 | Ports, Browser APIs | Core Domain 직접 상태 변경 |
 
 ---
 
@@ -88,22 +112,28 @@ sequenceDiagram
   autonumber
   participant User as Interface (UI)
   participant App as StagePipeline
+  participant Reg as StageSourceRegistry
   participant ImgPort as ImageProcessorPort
   participant DiffPort as DiffEnginePort
   participant AsciiPort as AsciiConverterPort
+  participant Schema as SchemaValidator
   participant Core as ShaveSession
 
   User->>App: 털 사진 업로드 (PNG, JPG, WEBP)
-  App->>ImgPort: processImageSource(image, cols, rows)
-  ImgPort-->>App: { imageData, colors }
-  App->>App: calculateAverageSkinTone(colors, skinLumThreshold)
-  App->>DiffPort: computeHairCoordinates(colors, skinBaseColors, hairThreshold)
-  DiffPort-->>App: hairPositions [{r, c}]
-  App->>AsciiPort: convertToAsciiGrid(colors)
-  AsciiPort-->>App: StageDataDTO
+  App->>Reg: executeHandler(imageSource, targetCols, targetRows, onProgress)
+  Reg->>ImgPort: processImageSource(image, cols, rows)
+  ImgPort-->>Reg: { imageData, colors }
+  Reg->>Reg: calculateAverageSkinTone(colors, skinLumThreshold)
+  Reg->>DiffPort: computeHairCoordinates(colors, skinBaseColors, hairThreshold)
+  DiffPort-->>Reg: plain DTO { hairPositions, skinBaseColors }
+  Reg->>AsciiPort: convertToAsciiGrid(colors, targetCols, targetRows)
+  AsciiPort-->>Reg: { textGrid, colorGrid }
+  Reg-->>App: Raw StageDataDTO
+  App->>Schema: validateStageData(stageData)
+  Schema-->>App: 검증 완료 (Validated StageDataDTO)
   App->>Core: initializeSession(StageDataDTO)
   Core-->>App: 준비 완료 (SessionStatus.INIT)
-  App-->>User: 60 FPS Canvas 게임 루프 및 Initial Redraw 시작
+  App-->>User: 60 FPS Canvas 게임 루프 및 초기 렌더링 시작
 ```
 
 ---
@@ -111,11 +141,11 @@ sequenceDiagram
 ## 4. 60 FPS 성능 최적화 및 상태 머신 명세 (Performance & State Machine)
 
 ### 1) 1D `Uint8Array` 비트맵 및 Dirty Region 부분 렌더링
-- **`HairGrid`**: 2차원 객체 배열 대신 1차원 `Uint8Array(rows * cols)` 메모리를 할당하여 $O(1)$ 속도로 털 존재 여부를 조회하고 0B 메모리 할당으로 GC 부하를 차단합니다.
-- **Dirty Region Partial Redraw**: `CanvasRenderer`는 면도로 인해 변경된 국소 좌표(`dirtyCells`)만 `requestAnimationFrame` 프레임에 배치로 그려 1ms 미만의 렌더링 성능을 보장합니다.
+- **`HairGrid`**: $O(1)$ 고속 비트맵 조회 및 0B 가비지 컬렉션(GC) 부하 차단.
+- **Dirty Region Partial Redraw**: 변경된 국소 셀만 프레임 배치로 다시 그려 1ms 미만의 렌더링 시간 유지.
 
-### 2) 레이아웃 스래싱 방지 및 GPU 합성
-- `BrushController`는 마우스 이동 시 `translate3d()`를 적용하여 브라우저 리플로우(Reflow)를 방지하며, `getBoundingClientRect()` 결과를 Resize/Scroll 이벤트 발생 시에만 캐싱 업데이트합니다.
+### 2) 분리된 `ParticleSystem` 및 자율 rAF 제어
+- 파티클의 생성, 중력/속도 감쇠 연산, 소멸 시 셀 복원, `requestAnimationFrame` 스케줄링을 `CanvasRenderer`로부터 완전 분리하여 독립적인 생명주기로 최적화 구동.
 
 ### 3) 세션 상태 머신 (`ShaveSession`)
 ```text
@@ -126,36 +156,16 @@ INIT ──(start)──> RUNNING ──(shave all)──> WON
 
 ---
 
-## 5. 모듈 간 상호작용 격리 규칙 (Component Interference Matrix)
-
-| 소스 모듈 (Source) | 대상 모듈 (Target) | 규칙 (Rule) | 정당성 (Rationale) |
-| --- | --- | --- | --- |
-| `src/domain/*` | `src/adapters/*` | **금지 (Forbidden)** | 도메인 로직은 브라우저 Canvas API 없이 Node.js에서 100% 독립 테스트 가능해야 함 |
-| `src/domain/*` | `window / document` | **금지 (Forbidden)** | 도메인은 순수 자바스크립트 로직이어야 함 |
-| `src/ui/*` | `Core State Mutation` | **금지 (Forbidden)** | UI는 Application Orchestrator를 통해서만 단방향 명령어 전달 |
-| `src/app/*` | `src/ports/*` | **허용 (Allowed)** | Orchestrator는 구현체(Adapter)가 아닌 추상 포트(Port)에만 의존함 |
-
----
-
-## 6. 품질 및 검증 게이트 (Verification & Quality Gates)
-
-1. **도메인 독립 테스트 게이트**: `src/domain/` 단위 테스트가 Node.js 내장 테스트 러너(`node --test`)로 100% 통과합니다.
-2. **포트 교체 가능성 게이트**: 어댑터 구현체가 Port 인터페이스 규약을 준수하여 다형성 교체가 가능합니다.
-3. **메모리 안전성 게이트**: 파일 선택 프리뷰 시 생성된 Blob URL이 `URL.revokeObjectURL()`을 통해 완전히 해제됩니다.
-4. **CORS 프로토콜 폴백 게이트**: `file://` 프로토콜로 직접 구동 시 `EMBEDDED_GAME_DATA` 윈도우 객체를 통한 폴백 로딩을 지원합니다.
-
----
-
-## 7. 최근 리팩토링 및 버그 수정 감사 내역 (v1.0.1 / v1.0.2 Audit)
+## 5. 품질 및 최근 마일스톤 감사 내역 (Milestone Audit: TSK-009 ~ TSK-011)
 
 | Task ID | 관련 이슈 | 발병 원인 (Root Cause) | 구현된 해결책 (Solution) | 검증 내역 (Verification) |
 | --- | --- | --- | --- | --- |
-| `TSK-001-01` | **[#10](https://github.com/ClarusIubar/shaving_him/issues/10)** | WON(올클리어) 후 `restart()` 시 이미 비워진 `hairGrid.data`를 참조하여 털이 0개로 시작됨 | `GameOrchestrator`에 `currentStageData`를 보관하고 리스타트 시 재사용 | `tests/app/app.test.js` 테스트 추가 통과 |
-| `TSK-001-02` | **[#11](https://github.com/ClarusIubar/shaving_him/issues/11)** | 사진 반복 업로드 시 `URL.createObjectURL`로 생성된 Blob이 해제되지 않음 | `HUD` 내 `previewUrl` 상태를 관리하고 생성 전 `URL.revokeObjectURL()` 호출 | 수동 업로드 검증 및 테스팅 세션 통과 |
-| `TSK-001-03` | **[#12](https://github.com/ClarusIubar/shaving_him/issues/12)** | Port 인터페이스의 메서드 파라미터가 Adapter 구현체와 불일치함 | `diff-engine.port.js` 및 `image-processor.port.js` 메서드 시그니처 표준화 | 어댑터 단위 테스트 통과 |
-| `TSK-001-04` | **[#13](https://github.com/ClarusIubar/shaving_him/issues/13)** | 피부 톤 평탄화 시 RGB `[210, 180, 150]` 고정값 사용 | `StagePipeline`에 `calculateAverageSkinTone(colors)` 동적 샘플링 구현 | `tests/adapters/adapters.test.js` 테스트 통과 |
-| `TSK-003-01` | **[#15](https://github.com/ClarusIubar/shaving_him/issues/15)** | 마우스 휠 조절 시 HUD 브러시 버튼 active 클래스가 갱신되지 않음 | `BrushController`에 `onRadiusChange` 콜백 구현 및 HUD 브러시 UI 동기화 | 단위 테스트 통과 (`app.test.js`) |
-| `TSK-003-02` | **[#16](https://github.com/ClarusIubar/shaving_him/issues/16)** | 투명 PNG/WEBP 알파 채널 피셀(a=0)이 피부 톤 추출 시 어두운 털로 오인됨 | `StagePipeline` 내 `calculateAverageSkinTone` 및 Processor에 `a >= 128` 알파 체크 추가 | 단위 테스트 통과 (`adapters.test.js`) |
-| `TSK-003-03` | **[#17](https://github.com/ClarusIubar/shaving_him/issues/17)** | `CanvasRenderer.renderSingleCell` 내 불필요한 `fillStyle` 재할당 병목 | 셀 백그라운드 Rect 채우기와 텍스트 `fillText` 렌더링 fillStyle 설정 분리 | 전체 수트 통과 (70ms) |
-| `TSK-003-04` | **[#18](https://github.com/ClarusIubar/shaving_him/issues/18)** | 게임 종료(WON/TIMEOUT) 상태 후 드래그 시 `shave` 로직 불필요 진입 | `GameOrchestrator.shave` 상단에 `SessionStatus.RUNNING` 얼리 리턴 가드 추가 | 단위 테스트 통과 (`app.test.js`) |
-
+| `TSK-009-01` | **[#86](https://github.com/ClarusIubar/shaving_him/issues/86)** | `DeltaDiffEngineAdapter`가 반환 배열에 `skinBaseColors` 프로퍼티를 몽키패치함 | 명시적 plain DTO (`{ hairPositions, skinBaseColors }`) 반환으로 규격화 | 단위 테스트 통과 (PR #97) |
+| `TSK-009-02` | **[#87](https://github.com/ClarusIubar/shaving_him/issues/87)** | `DiffEnginePort` 추상 메서드 시그니처와 어댑터 구현체 간 파라미터 불일치 | `skinLumThreshold` 파라미터 규약 일치 및 LSP 계약 테스트 고정 | 계약 테스트 통과 (PR #97) |
+| `TSK-009-03` | **[#88](https://github.com/ClarusIubar/shaving_him/issues/88)** | 스테이지 DTO 규격 파손 시 런타임 렌더러 및 도메인 크래시 위험 | `src/domain/schema-validator.js` 런타임 검증기 및 경계 가드 구현 | 스키마 테스트 통과 (PR #97) |
+| `TSK-010-01` | **[#90](https://github.com/ClarusIubar/shaving_him/issues/90)** | `HUD` 모놀리스 클래스가 5개 이상의 뷰 로직을 혼자 담당하여 SRP 위반 | 4개 서브뷰 분할 및 하위 호환 Aggregate Facade로 재구성 | UI 테스트 통과 (PR #100) |
+| `TSK-010-02` | **[#91](https://github.com/ClarusIubar/shaving_him/issues/91)** | `CanvasRenderer`에 털 파티클 물리 연산/애니메이션 루프가 비대하게 결합 | 독립 `ParticleSystem` 클래스로 분리 및 합성 | 파티클 테스트 통과 (PR #99) |
+| `TSK-010-03` | **[#92](https://github.com/ClarusIubar/shaving_him/issues/92)** | `BrushController` 내부에 Bresenham 알고리즘이 내장되어 독립 테스트 불가 | `src/domain/line-rasterizer.js` 순수 유틸리티로 추출 | 래스터라이저 테스트 통과 (PR #98) |
+| `TSK-011-01` | **[#94](https://github.com/ClarusIubar/shaving_him/issues/94)** | `tests/app/` 아래 브랜치 땜질용 18개 이상 파편화 테스트 파일 산재 | 도메인/유스케이스 단위(`tests/app/`, `tests/ui/`)로 완전 통합 정리 | 106개 테스트 PASS (PR #103) |
+| `TSK-011-02` | **[#95](https://github.com/ClarusIubar/shaving_him/issues/95)** | 테스트 파일마다 인라인 Mock이 산발되어 유지보수성 저해 | `tests/helpers/dom-mock-harness.js` 표준 가상 하네스 구축 | 픽스처 테스트 통과 (PR #101) |
+| `TSK-011-03` | **[#96](https://github.com/ClarusIubar/shaving_him/issues/96)** | `ScoreCalculator`/`HairGrid` 극단 경계값 및 대규모 그리드 스트레스 테스트 부재 | `tests/domain/boundary-mutation.test.js` 경계/돌연변이 테스트 보강 | 경계 테스트 통과 (PR #102) |
