@@ -2,7 +2,7 @@
 
 > **문서 표준**: 최상위 거버넌스 Google Antigravity Global AI System Standards  
 > **저장소**: `ClarusIubar/shaving_him`  
-> **대상 버전**: `v1.1.0-architecture-quality`  
+> **대상 버전**: `v1.2.0-non-nullable-fail-fast`  
 > **상태**: 승인 및 구현 완료 (Approved & Implemented)  
 
 ---
@@ -54,6 +54,7 @@
 | **마우스/터치 드래그 보간** | **Pure Function (`LineRasterizer`)** | 브라우저 이벤트와 무관하게 2D 이산 선 보간을 순수 수학 함수로 격리 | **Embedded Brush Controller Logic** | 포인터 이벤트 핸들링과 알고리즘이 결합되어 알고리즘만 독립 테스트 불가 |
 | **경계 데이터 무결성 보장** | **Runtime `SchemaValidator`** | 파이프라인 경계에서 필수 규격을 선제 검증하여 도메인 크래시를 원천 방지 | **Implicit Duck Typing / Silent Fallback** | 잘못된 데이터가 유입되어도 침묵하고 `NaN`이나 렌더링 깨짐 유발 |
 | **테스트 가상 환경 격리** | **Unified Harness (`dom-mock-harness.js`)** | 표준화된 DOM/Window/Audio 픽스처 팩토리로 모든 테스트의 셋업을 일관되게 단일화 | **Piecemeal Inline Mocking** | 파일마다 제각각 작성된 불완전한 Mock으로 인해 중복 발생 및 테스트 취약 |
+| **인터페이스 & 내부 데이터 신뢰성** | **Fail-Fast Boundary & Non-Nullable Invariant** | 진입 경계(`doc`, `canvas`, DTO)에서 즉시 실패하고 내부는 Non-Nullable 보장하여 불필요한 분기 제거 | **Defensive Phantom Null Checking (`|| {}`, `if (el)`)** | 누락된 의존성을 가짜 기본값으로 덮어 Silent Failure 및 도메인 데이터 왜곡 유발 |
 
 ---
 
