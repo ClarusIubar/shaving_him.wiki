@@ -1,6 +1,18 @@
 # 🪒 Shaving Him (그 남자의 수염을 깎아라) Wiki - v1.13.0
 
-> **위키 퀵 내비게이션**: [🏠 Wiki 홈](Home) | [📋 기획서 (PRD)](기획서) | [📁 시스템 설계서](설계서) | [🏛️ ADR 명세서](ADR) | [📂 소스모듈 명세서](프로젝트_디렉토리_및_모듈_구조_명세서) | [⚡ 세부 기술 명세서](명세서) | [📊 수식/퍼징 검증서](스코어링_이론계산_실측값_검증) | [🧪 테스트 체계서](테스트_체계_및_TDD_명세서) | [📜 변경 이력](CHANGELOG)
+> **위키 퀵 내비게이션**: [🏠 Wiki 홈](Home) | [🎮 라이브 게임 플레이](https://clarusiubar.github.io/shaving_him/) | [📋 기획서 (PRD)](기획서) | [📁 시스템 설계서](설계서) | [🏛️ ADR 명세서](ADR) | [📂 소스모듈 명세서](프로젝트_디렉토리_및_모듈_구조_명세서) | [⚡ 세부 기술 명세서](명세서) | [📊 수식/퍼징 검증서](스코어링_이론계산_실측값_검증) | [🧪 테스트 체계서](테스트_체계_및_TDD_명세서) | [📜 변경 이력](CHANGELOG)
+
+---
+
+<div align="center">
+
+[![Live Play](https://img.shields.io/badge/🎮%20Play%20Game-Live%20Web%20App-ff4081?style=for-the-badge&logo=google-chrome&logoColor=white)](https://clarusiubar.github.io/shaving_him/)
+[![GitHub Repo](https://img.shields.io/badge/GitHub-Repository-blue?style=for-the-badge&logo=github)](https://github.com/ClarusIubar/shaving_him)
+[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg?style=for-the-badge)](https://opensource.org/licenses/MIT)
+
+**[👉 🌐 브라우저에서 바로 실시간 게임 플레이하기 (Live Game Play)](https://clarusiubar.github.io/shaving_him/)**
+
+</div>
 
 ---
 
