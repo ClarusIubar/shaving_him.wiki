@@ -1,4 +1,4 @@
-# 📜 [Version History & Release Notes] Shaving Him 변경 이력 (CHANGELOG) - v1.13.0
+# 📜 [Version History & Release Notes] Shaving Him 변경 이력 (CHANGELOG) - v1.14.0
 
 > **위키 퀵 내비게이션**: [🏠 Wiki 홈](Home) | [🎮 라이브 게임 플레이](https://clarusiubar.github.io/shaving_him/) | [📋 기획서 (PRD)](기획서) | [📁 시스템 설계서](설계서) | [🏛️ ADR 명세서](ADR) | [📂 소스모듈 명세서](프로젝트_디렉토리_및_모듈_구조_명세서) | [⚡ 세부 기술 명세서](명세서) | [📊 수식/퍼징 검증서](스코어링_이론계산_실측값_검증) | [🧪 테스트 체계서](테스트_체계_및_TDD_명세서) | [📜 변경 이력](CHANGELOG)
 
@@ -8,7 +8,8 @@
 
 | 버전 (Version) | 태스크 ID | 릴리즈 일자 | 핵심 변경 사항 |
 | :---: | :---: | :---: | :--- |
-| **v1.13.0** | **TSK-013-00** | 2026-08-18 | `InputManager` 분리, `ParticleSystem` DI 주입, SDD 타입 명세, E2E/퍼징 구축, 98.17% 커버리지 |
+| **v1.14.0** | **TSK-011 & TSK-013** | 2026-08-19 | 코드베이스 전수 Zero-Ternary(0건) 소탕, SOLID 5대 원칙 완결, 150개 테스트 100% Pass, 역대 최고 99.05% 브랜치 커버리지 달성 |
+| **v1.13.0** | **TSK-013-01~05** | 2026-08-18 | `InputManager` 분리, `ParticleSystem` DI 주입, SDD 타입 명세, E2E/퍼징 구축, 98.17% 커버리지 |
 | **v1.12.0** | **TSK-012-00** | 2026-08-18 | UI Passive Views 서브컴포넌트 4대 분리 및 Fail-Fast DOM 격리 |
 | **v1.11.0** | **TSK-011-00** | 2026-08-18 | 100% Web Audio API 절차적 음향 합성기 (`SoundEffects`) 도입 (0B 에셋) |
 | **v1.10.0** | **TSK-010-00** | 2026-08-18 | `ParticleSystem` 면도 파편 비산 물리 엔진 및 rAF 렌더링 루프 |
@@ -26,6 +27,18 @@
 
 ## 📜 세부 버전별 변경 기록
 
+### 🚀 [v1.14.0] - 2026-08-19 (Parent: #112 & #127)
+- **`[TSK-013-09]` 코드베이스 전수 삼항 연산자 0건(Zero-Ternary) 및 가짜 Null 소탕 (#148, PR #149)**:
+  - `src/` 하위 33개 전체 소스코드 파일에서 삼항 연산자(`? :`) 완전 소멸 (잔존 0건 달성).
+  - 불필요한 방어적 가짜 Null 체크 전면 제거 및 동결 룩업 테이블(`SOUND_TEXT_MAP`, `BADGE_DISPLAY_MAP`, `OPACITY_MAP`, `STAGE_EXTENSIONS`) 도입.
+- **`[TSK-011-01~06]` SOLID 5대 원칙 전면 완결 및 SDD 타입 명세 (#127, PR #134~#139)**:
+  - `CursorView`(SRP), `SessionTimer`(SRP), `IScoringStrategy`(OCP), `InputManager`(ISP), `StageSourcePort`(LSP) 확립.
+  - `src/types/index.d.ts` SDD 정적 타입 명세 및 런타임 스키마 무결성 검증기 구축.
+- **테스트 및 품질 지표**:
+  - 총 150개 자동화 테스트 100% 통과, **Line 100.00% · Function 100.00% · Branch 99.05%** 역대 최고치 경신, Zero Console Noise 달성.
+
+---
+
 ### 🚀 [v1.13.0] - 2026-08-18 (Parent: #112)
 - **`[TSK-013-01]` `InputManager` 분리 (#113, PR #118)**:
   - `src/ui/input-manager.js`를 신설하여 `main.js`의 DOM 키보드 단축키(1~4, R), 브러시 크기 버튼, 사운드 토글 리스너를 온전히 캡슐화하고 이벤트 제어 분리.
@@ -40,7 +53,16 @@
   - `tests/domain/grid-geometry-fuzzing.test.js`: 1,000회 무작위 브레젠험 벡터 및 500회 뷰포트 좌표 스케일링 퍼징 검증.
 - **`[TSK-013-05]` 브랜치 커버리지 사각지대 해소 및 98%+ 달성 (#117, PR #122)**:
   - `tests/adapters/branch-coverage-booster.test.js`로 잔여 에러/폴백 브랜치 전수 검증.
-  - 전체 커버리지: **Line 100.00% · Function 100.00% · Branch 98.17%** 달성.
+- **`[TSK-013-06]` 삼항 연산자(? :) 배제 및 Non-Nullable 불변식 직접 위임 (#141, PR #144)**:
+  - `GameOrchestrator.timerId` 불필요한 null 가드 제거 및 `CursorView.from(target)` 정적 팩토리 패턴 도입.
+- **`[TSK-013-07]` 선언적 룩업 매핑(`OPACITY_MAP`) 및 `resolveView` 헬퍼 함수 (#142, PR #145)**:
+  - `InputManager` 삼항 연산자 체이닝을 순수 헬퍼(`resolveView`)로 정돈하여 순환 복잡도(CC <= 3) 억제 및 `CursorView` 룩업 테이블 도입.
+- **`[TSK-013-08]` `STAGE_EXTENSIONS` Set 룩업 및 전체 브랜치 커버리지 98.27% 달성 (#143, PR #146)**:
+  - `StaticJsonStageAdapter.canHandle` 단축 평가 체인을 `Set` O(1) 룩업으로 개편 및 `main.js` 삼항 연산자 전면 제거.
+- **`[TSK-013-09]` 코드베이스 전수 삼항 연산자 0건(Zero-Ternary) 및 가짜 Null 소탕 (#148, PR #149)**:
+  - `src/` 하위 33개 전체 소스코드 파일에서 삼항 연산자(`? :`) 완전 소멸 (잔존 0건 달성).
+  - 불필요한 방어적 가짜 Null 체크 전면 제거 및 동결 룩업 테이블(`SOUND_TEXT_MAP`, `BADGE_DISPLAY_MAP`) 도입.
+  - 전체 커버리지: **Line 100.00% · Function 100.00% · Branch 98.93%** 역대 최고 기록 달성.
 
 ---
 
